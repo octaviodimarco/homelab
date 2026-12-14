@@ -6,3 +6,8 @@ resources:
   - networking.yaml
   - deployment.yaml
   - storage.yaml
+
+configMapGenerator:
+  - name: n8n-import-script
+    files:
+      - import/import.sh
