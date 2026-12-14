@@ -26,30 +26,18 @@ spec:
         fsGroup: 1000
 
       initContainers:
-        # GitOps de workflows/credenciales: reimporta desde git en cada arranque (ver SPEC.md).
-        # Fail-soft: si falla, n8n arranca igual y el error queda en los logs del init.
+        # Importa workflows/credenciales aportados por otro repo (ver SPEC.md).
+        # Fail-soft: si falla, n8n arranca igual; ver logs del init.
         - name: import-workflows
           image: docker.n8n.io/n8nio/n8n:3.6.3
           securityContext:
             allowPrivilegeEscalation: false
-          command: ["/bin/sh", "-c"]
-          args:
-            - |
-              set -u
-              node /renderer/render-credentials.js /creds \
-                && n8n import:credentials --separate --input=/creds \
-                || echo "WARN: import de credenciales fallido"
-              n8n import:workflow --separate --input=/workflows \
-                && n8n publish:workflow --id=santanderSure01 \
-                || echo "WARN: import/publish de workflows fallido"
-              rm -rf /creds/*
+          command: ["/bin/sh", "/scripts/import.sh"]
           envFrom:
             - configMapRef:
                 name: n8n-configmap
             - secretRef:
                 name: n8n-container-env
-            - secretRef:
-                name: n8n-credentials
           resources:
             requests:
               memory: "448Mi"
@@ -60,14 +48,15 @@ spec:
           volumeMounts:
             - mountPath: /home/node/.n8n
               name: n8n-data
-            - mountPath: /workflows
+            - mountPath: /scripts
+              name: n8n-import-script
+              readOnly: true
+            - mountPath: /import/workflows
               name: n8n-workflows
               readOnly: true
-            - mountPath: /renderer
-              name: n8n-credentials-renderer
+            - mountPath: /import/credentials
+              name: n8n-import-credentials
               readOnly: true
-            - mountPath: /creds
-              name: n8n-creds-tmp
 
       containers:
         - name: n8n
@@ -134,13 +123,16 @@ spec:
         - name: n8n-data
           persistentVolumeClaim:
             claimName: n8n-data
+        - name: n8n-import-script
+          configMap:
+            name: n8n-import-script
+            defaultMode: 0555
+        # Los aporta otro repo; opcionales para que n8n arranque sin ellos
         - name: n8n-workflows
           configMap:
             name: n8n-workflows
-        - name: n8n-credentials-renderer
-          configMap:
-            name: n8n-credentials-renderer
-        # En memoria: las credenciales renderizadas nunca tocan disco
-        - name: n8n-creds-tmp
-          emptyDir:
-            medium: Memory
+            optional: true
+        - name: n8n-import-credentials
+          secret:
+            secretName: n8n-import-credentials
+            optional: true

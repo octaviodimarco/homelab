@@ -7,12 +7,7 @@ resources:
   - deployment.yaml
   - storage.yaml
 
-# Workflows versionados en git. El hash en el nombre fuerza un rollout al cambiarlos
-# (el initContainer los reimporta en cada arranque del pod).
 configMapGenerator:
-  - name: n8n-workflows
+  - name: n8n-import-script
     files:
-      - workflows/santander-to-sure.json
-  - name: n8n-credentials-renderer
-    files:
-      - workflows/render-credentials.js
+      - import/import.sh
