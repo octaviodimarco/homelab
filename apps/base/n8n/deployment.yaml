@@ -29,7 +29,7 @@ spec:
         # Importa workflows/credenciales aportados por otro repo (ver SPEC.md).
         # Fail-soft: si falla, n8n arranca igual; ver logs del init.
         - name: import-workflows
-          image: docker.n8n.io/n8nio/n8n:3.7.1
+          image: docker.n8n.io/n8nio/n8n:3.7.2
           securityContext:
             allowPrivilegeEscalation: false
           command: ["/bin/sh", "/scripts/import.sh"]
@@ -60,7 +60,7 @@ spec:
 
       containers:
         - name: n8n
-          image: docker.n8n.io/n8nio/n8n:3.7.1
+          image: docker.n8n.io/n8nio/n8n:3.7.2
 
           securityContext:
             allowPrivilegeEscalation: false
