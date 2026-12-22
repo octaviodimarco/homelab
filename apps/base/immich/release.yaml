@@ -22,7 +22,7 @@ spec:
           main:
             image:
               repository: ghcr.io/immich-app/immich-server
-              tag: v4.0.0
+              tag: v4.0.1
             env:
               DB_HOSTNAME: pg-immich.data.dimarco-server.site
               DB_PORT: "5432"
