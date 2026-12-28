@@ -5,3 +5,12 @@ resources:
   - namespace.yaml
   - secrets.yaml
   - database.yaml
+  - storage.yaml
+  - backup.yaml
+  - restore-test.yaml
+
+configMapGenerator:
+  - name: n8n-db-backup-scripts
+    files:
+      - scripts/backup.sh
+      - scripts/restore-test.sh

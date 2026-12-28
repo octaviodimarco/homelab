@@ -1,0 +1,71 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: n8n-db-restore-test
+  namespace: n8n
+spec:
+  # Monthly, one hour after the daily backup
+  schedule: "30 4 2 * *"
+  timeZone: Europe/Madrid
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 14400
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 3600
+      backoffLimit: 0
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsUser: 70
+            runAsGroup: 70
+            runAsNonRoot: true
+          containers:
+            - name: restore-test
+              image: postgres:17.12-alpine3.24
+              command: ["/bin/sh", "/scripts/restore-test.sh"]
+              securityContext:
+                allowPrivilegeEscalation: false
+              env:
+                - name: DATABASES
+                  value: "pisos_bilbao n8n"
+                - name: NTFY_URL
+                  value: http://192.168.1.124:2586/db-backups
+                - name: NTFY_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: db-backup-ntfy
+                      key: token
+                      optional: true
+              # Low request on purpose: under node memory pressure this pod
+              # should be evicted before the real database
+              resources:
+                requests:
+                  memory: "64Mi"
+                  cpu: "25m"
+                limits:
+                  memory: "384Mi"
+                  cpu: "500m"
+              volumeMounts:
+                - name: backup
+                  mountPath: /backup
+                  readOnly: true
+                - name: scripts
+                  mountPath: /scripts
+                  readOnly: true
+                - name: work
+                  mountPath: /work
+          volumes:
+            - name: backup
+              persistentVolumeClaim:
+                claimName: n8n-db-backup-pvc
+                readOnly: true
+            - name: scripts
+              configMap:
+                name: n8n-db-backup-scripts
+            - name: work
+              emptyDir:
+                sizeLimit: 2Gi
