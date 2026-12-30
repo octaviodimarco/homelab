@@ -1,0 +1,78 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: n8n-db-backup
+  namespace: n8n
+spec:
+  schedule: "30 3 * * *"
+  timeZone: Europe/Madrid
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 14400
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 1800
+      backoffLimit: 1
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            # postgres user of the alpine image
+            runAsUser: 70
+            runAsGroup: 70
+            runAsNonRoot: true
+          containers:
+            - name: backup
+              image: postgres:17.12-alpine3.24
+              command: ["/bin/sh", "/scripts/backup.sh"]
+              securityContext:
+                allowPrivilegeEscalation: false
+              env:
+                # pisos_bilbao is created by hand (not in GitOps) in this same cluster
+                - name: DATABASES
+                  value: "pisos_bilbao n8n"
+                - name: PGHOST
+                  value: n8n-db-rw
+                - name: PGSSLMODE
+                  value: require
+                - name: PGUSER
+                  valueFrom:
+                    secretKeyRef:
+                      name: n8n-db-backup-credentials
+                      key: username
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: n8n-db-backup-credentials
+                      key: password
+                - name: NTFY_URL
+                  value: http://192.168.1.124:2586/db-backups
+                # Optional, created by hand: without it there is no notification
+                - name: NTFY_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: db-backup-ntfy
+                      key: token
+                      optional: true
+              resources:
+                requests:
+                  memory: "32Mi"
+                  cpu: "25m"
+                limits:
+                  memory: "192Mi"
+                  cpu: "300m"
+              volumeMounts:
+                - name: backup
+                  mountPath: /backup
+                - name: scripts
+                  mountPath: /scripts
+                  readOnly: true
+          volumes:
+            - name: backup
+              persistentVolumeClaim:
+                claimName: n8n-db-backup-pvc
+            - name: scripts
+              configMap:
+                name: n8n-db-backup-scripts
